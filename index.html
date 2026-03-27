@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACh Receptor Binding — Interactive 3D Visualization</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap');
+
+:root {
+–bg: #050d1a;
+–surface: #0a1628;
+–border: #1a2d4a;
+–ach-color: #00e5ff;
+–nicotinic-color: #ff6b35;
+–muscarinic-color: #7c4dff;
+–ion-color: #ffd740;
+–gprotein-color: #69f0ae;
+–text: #e8f4fd;
+–muted: #5c8aab;
+–accent: #00e5ff;
+}
+
+- { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: ‘DM Sans’, sans-serif;
+overflow: hidden;
+height: 100vh;
+width: 100vw;
+}
+
+#canvas-container {
+position: fixed;
+inset: 0;
+z-index: 0;
+}
+
+canvas { display: block; }
+
+/* Header */
+#header {
+position: fixed;
+top: 0; left: 0; right: 0;
+z-index: 10;
+padding: 18px 32px;
+display: flex;
+align-items: center;
+justify-content: space-between;
+background: linear-gradient(to bottom, rgba(5,13,26,0.95), transparent);
+}
+
+#header h1 {
+font-family: ‘Space Mono’, monospace;
+font-size: 13px;
+letter-spacing: 0.18em;
+text-transform: uppercase;
+color: var(–ach-color);
+}
+
+#header .subtitle {
+font-size: 11px;
+color: var(–muted);
+letter-spacing: 0.1em;
+text-transform: uppercase;
+font-family: ‘Space Mono’, monospace;
+}
+
+/* Mode Selector */
+#mode-selector {
+position: fixed;
+top: 70px;
+left: 50%;
+transform: translateX(-50%);
+z-index: 10;
+display: flex;
+gap: 12px;
+background: rgba(10,22,40,0.85);
+border: 1px solid var(–border);
+border-radius: 50px;
+padding: 6px;
+backdrop-filter: blur(12px);
+}
+
+.mode-btn {
+padding: 8px 22px;
+border-radius: 50px;
+border: none;
+font-family: ‘Space Mono’, monospace;
+font-size: 11px;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+cursor: pointer;
+transition: all 0.3s;
+background: transparent;
+color: var(–muted);
+}
+
+.mode-btn.active-nicotinic {
+background: var(–nicotinic-color);
+color: #fff;
+box-shadow: 0 0 20px rgba(255,107,53,0.4);
+}
+
+.mode-btn.active-muscarinic {
+background: var(–muscarinic-color);
+color: #fff;
+box-shadow: 0 0 20px rgba(124,77,255,0.4);
+}
+
+.mode-btn.active-overview {
+background: var(–ach-color);
+color: #050d1a;
+box-shadow: 0 0 20px rgba(0,229,255,0.4);
+}
+
+.mode-btn:hover:not(.active-nicotinic):not(.active-muscarinic):not(.active-overview) {
+color: var(–text);
+background: rgba(255,255,255,0.05);
+}
+
+/* Info Panel */
+#info-panel {
+position: fixed;
+right: 24px;
+top: 50%;
+transform: translateY(-50%);
+width: 300px;
+z-index: 10;
+background: rgba(10,22,40,0.9);
+border: 1px solid var(–border);
+border-radius: 16px;
+padding: 24px;
+backdrop-filter: blur(16px);
+transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#info-panel .panel-tag {
+font-family: ‘Space Mono’, monospace;
+font-size: 10px;
+letter-spacing: 0.2em;
+text-transform: uppercase;
+margin-bottom: 10px;
+opacity: 0.6;
+}
+
+#info-panel h2 {
+font-family: ‘Space Mono’, monospace;
+font-size: 16px;
+margin-bottom: 14px;
+line-height: 1.4;
+}
+
+#info-panel p {
+font-size: 13px;
+line-height: 1.7;
+color: #a8c4d8;
+margin-bottom: 14px;
+}
+
+.detail-list {
+list-style: none;
+display: flex;
+flex-direction: column;
+gap: 8px;
+margin-bottom: 16px;
+}
+
+.detail-list li {
+font-size: 12px;
+color: var(–text);
+display: flex;
+align-items: flex-start;
+gap: 8px;
+line-height: 1.5;
+}
+
+.detail-list li::before {
+content: ‘▸’;
+font-size: 10px;
+margin-top: 2px;
+flex-shrink: 0;
+}
+
+.nicotinic-text { color: var(–nicotinic-color); }
+.muscarinic-text { color: var(–muscarinic-color); }
+.ach-text { color: var(–ach-color); }
+.ion-text { color: var(–ion-color); }
+.gp-text { color: var(–gprotein-color); }
+
+.badge {
+display: inline-block;
+padding: 3px 10px;
+border-radius: 50px;
+font-family: ‘Space Mono’, monospace;
+font-size: 10px;
+letter-spacing: 0.1em;
+margin-bottom: 12px;
+}
+
+.badge-nicotinic { background: rgba(255,107,53,0.15); color: var(–nicotinic-color); border: 1px solid rgba(255,107,53,0.3); }
+.badge-muscarinic { background: rgba(124,77,255,0.15); color: var(–muscarinic-color); border: 1px solid rgba(124,77,255,0.3); }
+.badge-ach { background: rgba(0,229,255,0.12); color: var(–ach-color); border: 1px solid rgba(0,229,255,0.3); }
+
+/* Steps progress */
+#step-indicator {
+position: fixed;
+bottom: 30px;
+left: 50%;
+transform: translateX(-50%);
+z-index: 10;
+display: flex;
+gap: 8px;
+align-items: center;
+}
+
+.step-dot {
+width: 8px; height: 8px;
+border-radius: 50%;
+background: var(–border);
+transition: all 0.3s;
+cursor: pointer;
+}
+
+.step-dot.active {
+background: var(–accent);
+box-shadow: 0 0 8px var(–accent);
+width: 24px;
+border-radius: 4px;
+}
+
+/* Bottom bar */
+#bottom-bar {
+position: fixed;
+bottom: 0; left: 0; right: 0;
+z-index: 10;
+height: 80px;
+background: linear-gradient(to top, rgba(5,13,26,0.9), transparent);
+display: flex;
+align-items: flex-end;
+justify-content: center;
+padding-bottom: 16px;
+pointer-events: none;
+}
+
+#hint {
+font-family: ‘Space Mono’, monospace;
+font-size: 10px;
+color: var(–muted);
+letter-spacing: 0.15em;
+text-transform: uppercase;
+text-align: center;
+}
+
+/* Legend */
+#legend {
+position: fixed;
+left: 24px;
+bottom: 80px;
+z-index: 10;
+background: rgba(10,22,40,0.85);
+border: 1px solid var(–border);
+border-radius: 12px;
+padding: 16px 20px;
+backdrop-filter: blur(12px);
+}
+
+#legend h3 {
+font-family: ‘Space Mono’, monospace;
+font-size: 9px;
+letter-spacing: 0.2em;
+text-transform: uppercase;
+color: var(–muted);
+margin-bottom: 12px;
+}
+
+.legend-item {
+display: flex;
+align-items: center;
+gap: 10px;
+margin-bottom: 7px;
+font-size: 11px;
+color: var(–text);
+}
+
+.legend-dot {
+width: 10px; height: 10px;
+border-radius: 50%;
+flex-shrink: 0;
+}
+
+/* Glow scan line effect */
+#scanline {
+position: fixed;
+inset: 0;
+pointer-events: none;
+z-index: 1;
+background: repeating-linear-gradient(
+0deg,
+transparent,
+transparent 2px,
+rgba(0,229,255,0.01) 2px,
+rgba(0,229,255,0.01) 4px
+);
+}
+
+/* Step cards */
+#step-card {
+position: fixed;
+left: 24px;
+top: 50%;
+transform: translateY(-50%);
+width: 250px;
+z-index: 10;
+opacity: 0;
+transition: opacity 0.4s;
+pointer-events: none;
+}
+
+#step-card.visible { opacity: 1; pointer-events: auto; }
+
+.step-card-inner {
+background: rgba(10,22,40,0.92);
+border: 1px solid var(–border);
+border-radius: 14px;
+padding: 20px;
+backdrop-filter: blur(16px);
+}
+
+.step-number {
+font-family: ‘Space Mono’, monospace;
+font-size: 42px;
+font-weight: 700;
+opacity: 0.08;
+line-height: 1;
+margin-bottom: -12px;
+}
+
+.step-title {
+font-family: ‘Space Mono’, monospace;
+font-size: 12px;
+margin-bottom: 8px;
+letter-spacing: 0.05em;
+}
+
+.step-desc {
+font-size: 12px;
+color: #7aa8c4;
+line-height: 1.6;
+}
+
+/* Pulse rings */
+.pulse-ring {
+position: absolute;
+border-radius: 50%;
+border: 1px solid;
+opacity: 0;
+animation: pulseRing 2s ease-out infinite;
+}
+
+@keyframes pulseRing {
+0% { transform: scale(0.8); opacity: 0.6; }
+100% { transform: scale(2.5); opacity: 0; }
+}
+
+#click-hint {
+position: fixed;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+pointer-events: none;
+z-index: 5;
+text-align: center;
+transition: opacity 0.5s;
+}
+
+#click-hint.hidden { opacity: 0; }
+
+#click-hint p {
+font-family: ‘Space Mono’, monospace;
+font-size: 11px;
+color: var(–muted);
+letter-spacing: 0.15em;
+text-transform: uppercase;
+}
+
+/* Notification toast */
+#toast {
+position: fixed;
+top: 120px;
+left: 50%;
+transform: translateX(-50%) translateY(-10px);
+z-index: 20;
+background: rgba(10,22,40,0.95);
+border: 1px solid var(–accent);
+border-radius: 8px;
+padding: 10px 20px;
+font-family: ‘Space Mono’, monospace;
+font-size: 11px;
+color: var(–ach-color);
+letter-spacing: 0.1em;
+opacity: 0;
+transition: all 0.3s;
+pointer-events: none;
+box-shadow: 0 0 20px rgba(0,229,255,0.2);
+}
+
+#toast.show {
+opacity: 1;
+transform: translateX(-50%) translateY(0);
+}
+</style>
+
+</head>
+<body>
+
+<div id="scanline"></div>
+<div id="canvas-container"></div>
+
+<div id="header">
+  <h1>ACh Receptor Binding — 3D Visualization</h1>
+  <div class="subtitle">Neuropharmacology Interactive Model</div>
+</div>
+
+<div id="mode-selector">
+  <button class="mode-btn active-overview" onclick="setMode('overview')">Overview</button>
+  <button class="mode-btn" onclick="setMode('nicotinic')">Nicotinic nAChR</button>
+  <button class="mode-btn" onclick="setMode('muscarinic')">Muscarinic mAChR</button>
+</div>
+
+<div id="info-panel">
+  <div class="panel-tag">Molecule Info</div>
+  <h2 id="panel-title">Acetylcholine (ACh)</h2>
+  <span class="badge badge-ach" id="panel-badge">Neurotransmitter</span>
+  <p id="panel-desc">Acetylcholine is the primary neurotransmitter of the parasympathetic nervous system. It binds to two major receptor families — nicotinic (ionotropic) and muscarinic (metabotropic) — triggering distinct downstream signaling cascades.</p>
+  <ul class="detail-list" id="panel-details">
+    <li><span>Formula: C₇H₁₆NO₂⁺</span></li>
+    <li><span>MW: 146.21 g/mol</span></li>
+    <li><span>CAS: 51-84-3</span></li>
+    <li><span>Quaternary ammonium cation</span></li>
+    <li><span>Hydrolyzed by AChE → choline + acetate</span></li>
+  </ul>
+  <p style="font-size:11px; color: var(--muted);">Click on a receptor sphere to explore binding details</p>
+</div>
+
+<div id="step-card">
+  <div class="step-card-inner">
+    <div class="step-number" id="step-num">01</div>
+    <div class="step-title" id="step-title">Step Title</div>
+    <div class="step-desc" id="step-desc">Description here.</div>
+  </div>
+</div>
+
+<div id="legend">
+  <h3>Legend</h3>
+  <div class="legend-item"><div class="legend-dot" style="background:#00e5ff; box-shadow:0 0 6px #00e5ff"></div>Acetylcholine (ACh)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b35; box-shadow:0 0 6px #ff6b35"></div>Nicotinic Receptor</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7c4dff; box-shadow:0 0 6px #7c4dff"></div>Muscarinic Receptor</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffd740; box-shadow:0 0 6px #ffd740"></div>Na⁺/K⁺ Ion Flow</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#69f0ae; box-shadow:0 0 6px #69f0ae"></div>G-Protein Cascade</div>
+</div>
+
+<div id="step-indicator" id="steps"></div>
+
+<div id="bottom-bar">
+  <div id="hint">Click receptors to explore • Drag to rotate • Scroll to zoom</div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+// ========== SCENE SETUP ==========
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050d1a);
+scene.fog = new THREE.FogExp2(0x050d1a, 0.035);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(0, 2, 16);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0x0a1628, 3);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0x00e5ff, 1.5);
+dirLight.position.set(5, 10, 5);
+scene.add(dirLight);
+
+const pointLight1 = new THREE.PointLight(0xff6b35, 2, 25);
+pointLight1.position.set(-8, 0, 0);
+scene.add(pointLight1);
+
+const pointLight2 = new THREE.PointLight(0x7c4dff, 2, 25);
+pointLight2.position.set(8, 0, 0);
+scene.add(pointLight2);
+
+const pointLight3 = new THREE.PointLight(0x00e5ff, 1.5, 20);
+pointLight3.position.set(0, 8, 0);
+scene.add(pointLight3);
+
+// ========== MATERIALS ==========
+const matACh = new THREE.MeshPhongMaterial({ color: 0x00e5ff, emissive: 0x003344, shininess: 120, transparent: true, opacity: 0.95 });
+const matNicotinic = new THREE.MeshPhongMaterial({ color: 0xff6b35, emissive: 0x331500, shininess: 80, transparent: true, opacity: 0.9 });
+const matMuscarinic = new THREE.MeshPhongMaterial({ color: 0x7c4dff, emissive: 0x1a0044, shininess: 80, transparent: true, opacity: 0.9 });
+const matIon = new THREE.MeshPhongMaterial({ color: 0xffd740, emissive: 0x332200, shininess: 200 });
+const matGProtein = new THREE.MeshPhongMaterial({ color: 0x69f0ae, emissive: 0x002211, shininess: 150 });
+const matMembrane = new THREE.MeshPhongMaterial({ color: 0x0d2240, emissive: 0x000a18, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
+const matChannel = new THREE.MeshPhongMaterial({ color: 0xff6b35, emissive: 0x221100, transparent: true, opacity: 0.7, wireframe: false });
+const matGlow = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.15, side: THREE.BackSide });
+const matBond = new THREE.MeshPhongMaterial({ color: 0x4488aa, emissive: 0x001122, shininess: 60, transparent: true, opacity: 0.6 });
+
+// ========== GROUPS ==========
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+const nicotinicGroup = new THREE.Group();
+const muscarinicGroup = new THREE.Group();
+const achGroup = new THREE.Group();
+const membraneGroup = new THREE.Group();
+const particleGroup = new THREE.Group();
+
+worldGroup.add(nicotinicGroup);
+worldGroup.add(muscarinicGroup);
+worldGroup.add(achGroup);
+worldGroup.add(membraneGroup);
+worldGroup.add(particleGroup);
+
+// ========== HELPERS ==========
+function cylinder(r, h, mat, rx=0, ry=0, rz=0) {
+  const g = new THREE.CylinderGeometry(r, r, h, 16);
+  const m = new THREE.Mesh(g, mat);
+  m.rotation.set(rx, ry, rz);
+  return m;
+}
+
+function sphere(r, mat) {
+  const g = new THREE.SphereGeometry(r, 32, 32);
+  return new THREE.Mesh(g, mat);
+}
+
+function torus(r, tube, mat) {
+  const g = new THREE.TorusGeometry(r, tube, 16, 48);
+  return new THREE.Mesh(g, mat);
+}
+
+function addGlow(mesh, mat) {
+  const glowMat = mat.clone();
+  glowMat.side = THREE.BackSide;
+  glowMat.opacity = 0.18;
+  const glowGeo = mesh.geometry.clone();
+  const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+  glowMesh.scale.setScalar(1.18);
+  mesh.add(glowMesh);
+}
+
+function bond(p1, p2, mat, r=0.04) {
+  const dir = new THREE.Vector3().subVectors(p2, p1);
+  const len = dir.length();
+  const cyl = cylinder(r, len, mat);
+  const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+  cyl.position.copy(mid);
+  cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.normalize());
+  return cyl;
+}
+
+// ========== CELL MEMBRANE ==========
+function buildMembrane() {
+  // Phospholipid bilayer
+  const geo = new THREE.PlaneGeometry(40, 20, 1, 1);
+  
+  const upper = new THREE.Mesh(geo, matMembrane.clone());
+  upper.rotation.x = -Math.PI/2;
+  upper.position.y = 0.4;
+  upper.material.color.set(0x0d2d50);
+  upper.material.opacity = 0.5;
+  membraneGroup.add(upper);
+
+  const lower = new THREE.Mesh(geo, matMembrane.clone());
+  lower.rotation.x = -Math.PI/2;
+  lower.position.y = -0.4;
+  lower.material.color.set(0x091d3a);
+  lower.material.opacity = 0.5;
+  membraneGroup.add(lower);
+
+  // Phospholipid heads (dots along membrane)
+  const headMat = new THREE.MeshPhongMaterial({ color: 0x1a4060, emissive: 0x050f18, transparent: true, opacity: 0.7 });
+  for (let i = -18; i <= 18; i += 1.2) {
+    const h1 = sphere(0.15, headMat);
+    h1.position.set(i, 0.72, 0);
+    membraneGroup.add(h1);
+
+    const h2 = sphere(0.15, headMat);
+    h2.position.set(i, -0.72, 0);
+    membraneGroup.add(h2);
+
+    // Tail
+    const t1 = cylinder(0.04, 0.65, headMat);
+    t1.position.set(i, 0.4, 0);
+    membraneGroup.add(t1);
+
+    const t2 = cylinder(0.04, 0.65, headMat);
+    t2.position.set(i, -0.4, 0);
+    membraneGroup.add(t2);
+  }
+
+  // Extracellular label
+  membraneGroup.position.y = 0;
+}
+
+buildMembrane();
+
+// ========== NICOTINIC RECEPTOR (nAChR) ==========
+// Pentameric ligand-gated ion channel (2α, β, γ, δ subunits)
+function buildNicotinicReceptor() {
+  nicotinicGroup.position.set(-7, 0, 0);
+
+  const colors = [0xff6b35, 0xff8c5e, 0xe05520, 0xd94a18, 0xffa070];
+  const subunitAngles = [0, 72, 144, 216, 288];
+  const subunitRadius = 1.3;
+
+  subunitAngles.forEach((angleDeg, i) => {
+    const angle = (angleDeg * Math.PI) / 180;
+    const x = Math.cos(angle) * subunitRadius;
+    const z = Math.sin(angle) * subunitRadius;
+
+    const mat = new THREE.MeshPhongMaterial({
+      color: colors[i], emissive: 0x150800,
+      shininess: 70, transparent: true, opacity: 0.88
+    });
+
+    // Each subunit = elongated barrel
+    const subunit = new THREE.Group();
+
+    // Main barrel
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.45, 3.2, 12),
+      mat
+    );
+    subunit.add(barrel);
+
+    // Extracellular domain (top)
+    const ecDomain = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 12, 10),
+      mat
+    );
+    ecDomain.position.y = 1.8;
+    subunit.add(ecDomain);
+
+    // TM helices hint (rings)
+    for (let j = 0; j < 4; j++) {
+      const ring = torus(0.52, 0.05, new THREE.MeshBasicMaterial({ color: colors[i], transparent: true, opacity: 0.35 }));
+      ring.position.y = -0.2 + j * 0.5;
+      ring.rotation.x = Math.PI/2;
+      subunit.add(ring);
+    }
+
+    subunit.position.set(x, 0, z);
+    subunit.rotation.y = -angle;
+
+    nicotinicGroup.add(subunit);
+  });
+
+  // Central ion channel pore
+  const pore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 0.35, 3.2, 24, 1, true),
+    new THREE.MeshPhongMaterial({ color: 0xffd740, emissive: 0x221100, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+  );
+  nicotinicGroup.add(pore);
+
+  // Pore constriction ring (gate)
+  const gate = torus(0.36, 0.08, new THREE.MeshPhongMaterial({ color: 0xffd740, emissive: 0x221100, transparent: true, opacity: 0.6 }));
+  gate.rotation.x = Math.PI/2;
+  gate.position.y = -0.3;
+  nicotinicGroup.name = 'nicotinicReceptor';
+  nicotinicGroup.add(gate);
+
+  // Binding site markers (2 alpha subunits)
+  const bindingSiteMat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x004455, shininess: 200, transparent: true, opacity: 0.9 });
+  [0, 144].forEach(deg => {
+    const angle = (deg * Math.PI) / 180;
+    const x = Math.cos(angle) * subunitRadius;
+    const z = Math.sin(angle) * subunitRadius;
+    const site = sphere(0.22, bindingSiteMat);
+    site.position.set(x, 2.1, z);
+    site.userData.isBindingSite = true;
+    nicotinicGroup.add(site);
+  });
+
+  // Outer glow
+  const outerGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.0, 1.8, 3.8, 24, 1),
+    new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0.06, side: THREE.BackSide })
+  );
+  nicotinicGroup.add(outerGlow);
+
+  // Clickable sphere (invisible)
+  const hitSphere = sphere(2.2, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+  hitSphere.userData.type = 'nicotinic';
+  hitSphere.name = 'nicotinic-hit';
+  nicotinicGroup.add(hitSphere);
+}
+
+buildNicotinicReceptor();
+
+// ========== MUSCARINIC RECEPTOR (mAChR) ==========
+// 7 TM helix GPCR
+function buildMuscarinicReceptor() {
+  muscarinicGroup.position.set(7, 0, 0);
+
+  const purpleMat = new THREE.MeshPhongMaterial({ color: 0x7c4dff, emissive: 0x12007a, shininess: 80, transparent: true, opacity: 0.88 });
+
+  // 7 TM helices arranged in bundle
+  const helixAngles = [0, 51, 102, 154, 206, 257, 309];
+  const helixColors = [0x7c4dff, 0x9966ff, 0x6633cc, 0x8855ee, 0x7040dd, 0xa070ff, 0x5522bb];
+
+  helixAngles.forEach((deg, i) => {
+    const angle = (deg * Math.PI) / 180;
+    const r = 1.1;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+
+    const mat = new THREE.MeshPhongMaterial({
+      color: helixColors[i], emissive: 0x08003a,
+      shininess: 80, transparent: true, opacity: 0.85
+    });
+
+    const helix = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.25, 3.0, 12),
+      mat
+    );
+    helix.position.set(x, 0, z);
+    // Slight tilt for each helix
+    helix.rotation.z = Math.sin(angle) * 0.15;
+    helix.rotation.x = Math.cos(angle) * 0.1;
+    muscarinicGroup.add(helix);
+
+    // Loop connectors (extracellular loops)
+    if (i % 2 === 0 && i < 6) {
+      const loopMat = new THREE.MeshPhongMaterial({ color: 0x9966ff, emissive: 0x0d0033, transparent: true, opacity: 0.55 });
+      const nextAngle = (helixAngles[i+1] * Math.PI) / 180;
+      const nx = Math.cos(nextAngle) * r;
+      const nz = Math.sin(nextAngle) * r;
+
+      const loopGeo = new THREE.TorusGeometry(0.4, 0.06, 8, 24, Math.PI);
+      const loop = new THREE.Mesh(loopGeo, loopMat);
+      loop.position.set((x+nx)/2, 1.6 + (i%3)*0.1, (z+nz)/2);
+      loop.lookAt(new THREE.Vector3(x, 1.6, z));
+      muscarinicGroup.add(loop);
+    }
+  });
+
+  // Orthosteric binding pocket (central, extracellular side)
+  const pocketMat = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x220066, shininess: 200, transparent: true, opacity: 0.85 });
+  const pocket = sphere(0.28, pocketMat);
+  pocket.position.set(0, 1.7, 0);
+  pocket.userData.isBindingSite = true;
+  muscarinicGroup.add(pocket);
+
+  // G-protein alpha subunit (below membrane)
+  const gpAlpha = sphere(0.7, new THREE.MeshPhongMaterial({ color: 0x69f0ae, emissive: 0x002211, shininess: 120, transparent: true, opacity: 0.9 }));
+  gpAlpha.position.set(0.5, -2.8, 0.5);
+  muscarinicGroup.add(gpAlpha);
+
+  const gpBeta = sphere(0.5, new THREE.MeshPhongMaterial({ color: 0x40c4aa, emissive: 0x001109, shininess: 100, transparent: true, opacity: 0.85 }));
+  gpBeta.position.set(-0.6, -3.0, 0);
+  muscarinicGroup.add(gpBeta);
+
+  const gpGamma = sphere(0.35, new THREE.MeshPhongMaterial({ color: 0x26a69a, emissive: 0x000d08, shininess: 100, transparent: true, opacity: 0.85 }));
+  gpGamma.position.set(0, -3.0, -0.7);
+  muscarinicGroup.add(gpGamma);
+
+  // Bond from receptor to G-protein
+  const gpBond = bond(new THREE.Vector3(0, -1.6, 0), new THREE.Vector3(0.5, -2.8, 0.5), new THREE.MeshPhongMaterial({ color: 0x69f0ae, emissive: 0x001108, transparent: true, opacity: 0.35 }), 0.05);
+  muscarinicGroup.add(gpBond);
+
+  // Labels
+  const outerGlow2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.8, 1.6, 3.6, 24, 1),
+    new THREE.MeshBasicMaterial({ color: 0x7c4dff, transparent: true, opacity: 0.07, side: THREE.BackSide })
+  );
+  muscarinicGroup.add(outerGlow2);
+
+  const hitSphere = sphere(2.2, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
+  hitSphere.userData.type = 'muscarinic';
+  hitSphere.name = 'muscarinic-hit';
+  muscarinicGroup.add(hitSphere);
+}
+
+buildMuscarinicReceptor();
+
+// ========== ACh MOLECULE ==========
+function buildACh() {
+  // Choline quaternary N
+  const nitrogen = sphere(0.38, new THREE.MeshPhongMaterial({ color: 0x00bcd4, emissive: 0x003344, shininess: 200 }));
+  nitrogen.position.set(0, 0, 0);
+  achGroup.add(nitrogen);
+
+  // Acetyl ester O
+  const oxygen1 = sphere(0.28, new THREE.MeshPhongMaterial({ color: 0xff5252, emissive: 0x330000, shininess: 180 }));
+  oxygen1.position.set(-1.4, 0.3, 0);
+  achGroup.add(oxygen1);
+
+  const oxygen2 = sphere(0.28, new THREE.MeshPhongMaterial({ color: 0xff5252, emissive: 0x330000, shininess: 180 }));
+  oxygen2.position.set(-2.0, -0.6, 0);
+  achGroup.add(oxygen2);
+
+  // Carbonyl C
+  const carbon = sphere(0.22, new THREE.MeshPhongMaterial({ color: 0x888888, emissive: 0x111111, shininess: 120 }));
+  carbon.position.set(-1.8, 0.2, 0);
+  achGroup.add(carbon);
+
+  // Methyl carbons (on N)
+  const mats = { C: new THREE.MeshPhongMaterial({ color: 0x888888, emissive: 0x111111, shininess: 120 }) };
+  const nPos = new THREE.Vector3(0,0,0);
+  [[0.7, 0.7, 0.4], [0.7, -0.5, 0.6], [0.7, 0.2, -0.8]].forEach(([x,y,z]) => {
+    const ch3 = sphere(0.18, mats.C);
+    ch3.position.set(x, y, z);
+    achGroup.add(ch3);
+    const b = bond(nPos, new THREE.Vector3(x,y,z), matBond, 0.05);
+    achGroup.add(b);
+  });
+
+  // Ethylene chain
+  const c1 = sphere(0.22, mats.C);
+  c1.position.set(-0.7, 0, 0);
+  achGroup.add(c1);
+  achGroup.add(bond(nPos, new THREE.Vector3(-0.7,0,0), matBond, 0.06));
+  achGroup.add(bond(new THREE.Vector3(-0.7,0,0), new THREE.Vector3(-1.4,0.3,0), matBond, 0.06));
+  achGroup.add(bond(new THREE.Vector3(-1.4,0.3,0), new THREE.Vector3(-1.8,0.2,0), matBond, 0.06));
+  achGroup.add(bond(new THREE.Vector3(-1.8,0.2,0), new THREE.Vector3(-2.0,-0.6,0), matBond, 0.06));
+
+  // Main glow sphere
+  const glowSphere = sphere(1.4, new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.06, side: THREE.BackSide }));
+  achGroup.add(glowSphere);
+
+  achGroup.position.set(0, 4, 0);
+  achGroup.scale.setScalar(0.85);
+}
+
+buildACh();
+
+// ========== ION PARTICLES (Na+/K+) ==========
+const ions = [];
+function buildIons() {
+  for (let i = 0; i < 14; i++) {
+    const isNa = i % 2 === 0;
+    const ion = sphere(0.12, new THREE.MeshPhongMaterial({
+      color: isNa ? 0xffd740 : 0x80d8ff,
+      emissive: isNa ? 0x221100 : 0x001122,
+      shininess: 300
+    }));
+    ion.userData = {
+      isNa,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.5 + Math.random() * 0.5,
+      active: false,
+      side: i < 7 ? -1 : 1,
+      index: i
+    };
+    ion.visible = false;
+    particleGroup.add(ion);
+    ions.push(ion);
+  }
+}
+buildIons();
+
+// ========== G-PROTEIN SIGNAL PARTICLES ==========
+const gpParticles = [];
+function buildGPParticles() {
+  for (let i = 0; i < 12; i++) {
+    const p = sphere(0.1, new THREE.MeshPhongMaterial({
+      color: 0x69f0ae, emissive: 0x002211, shininess: 200
+    }));
+    p.userData = {
+      phase: Math.random() * Math.PI * 2,
+      active: false,
+      t: 0,
+      speed: 0.008 + Math.random() * 0.006
+    };
+    p.visible = false;
+    particleGroup.add(p);
+    gpParticles.push(p);
+  }
+}
+buildGPParticles();
+
+// ========== STARS / BACKGROUND ==========
+function buildStars() {
+  const geo = new THREE.BufferGeometry();
+  const count = 400;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count * 3; i++) {
+    pos[i] = (Math.random() - 0.5) * 120;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0x1a3a5c, size: 0.12, sizeAttenuation: true });
+  scene.add(new THREE.Points(geo, mat));
+}
+buildStars();
+
+// ========== STATE ==========
+let currentMode = 'overview';
+let animTime = 0;
+let achState = 'free'; // free, bound-nicotinic, bound-muscarinic
+let achTargetPos = new THREE.Vector3(0, 4, 0);
+let channelOpen = false;
+let channelOpenT = 0;
+let gpActivated = false;
+let gpActivatedT = 0;
+let stepIndex = 0;
+let mouseX = 0, mouseY = 0;
+let isDragging = false;
+let prevMouseX = 0, prevMouseY = 0;
+let targetRotY = 0, targetRotX = 0;
+let currentRotY = 0, currentRotX = 0;
+let zoomTarget = 16, zoomCurrent = 16;
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+// ========== NICOTINIC STEPS ==========
+const nicotinicSteps = [
+  { title: "ACh Released", desc: "Action potential triggers vesicular fusion; ACh is released into synaptic cleft via exocytosis." },
+  { title: "Receptor Approach", desc: "ACh diffuses across the cleft and approaches the two α-subunit binding sites on nAChR." },
+  { title: "Ligand Binding", desc: "ACh binds simultaneously to both α-subunit interfaces via electrostatic & hydrogen bond interactions." },
+  { title: "Conformational Change", desc: "Binding induces rotational twist in all 5 subunits, widening the central pore from ~0.3 to ~0.65 nm." },
+  { title: "Ion Channel Open", desc: "Na⁺ flows in (down concentration gradient), K⁺ flows out — net depolarization of postsynaptic membrane." },
+  { title: "Desensitization", desc: "Prolonged ACh binding leads to receptor desensitization; channel closes despite ligand still bound." },
+];
+
+const muscarinicSteps = [
+  { title: "ACh Diffuses", desc: "ACh reaches the muscarinic receptor's extracellular orthosteric binding pocket." },
+  { title: "Orthosteric Binding", desc: "ACh binds deep in the TM bundle; Asp105 (TM3) forms salt bridge with N⁺ of choline head group." },
+  { title: "Receptor Activation", desc: "TM5 and TM6 undergo inward rotation; intracellular face of receptor opens to expose G-protein binding site." },
+  { title: "G-Protein Coupling", desc: "Gα subunit exchanges GDP for GTP → Gα-GTP dissociates from Gβγ dimer." },
+  { title: "Downstream Signaling", desc: "M1/M3: Gq → PLC → IP₃/DAG → PKC / Ca²⁺ release\nM2/M4: Gi → ↓cAMP → ↓PKA → K⁺ channel activation (IKACh)." },
+  { title: "Signal Termination", desc: "GTPase activity of Gα hydrolyzes GTP→GDP; reassembly of heterotrimer. AChE degrades ACh." },
+];
+
+// ========== UI FUNCTIONS ==========
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function updateStepCard(steps, idx) {
+  const card = document.getElementById('step-card');
+  document.getElementById('step-num').textContent = String(idx+1).padStart(2,'0');
+  document.getElementById('step-title').textContent = steps[idx].title;
+  document.getElementById('step-desc').textContent = steps[idx].desc;
+  card.classList.add('visible');
+}
+
+function hideStepCard() {
+  document.getElementById('step-card').classList.remove('visible');
+}
+
+function updateInfoPanel(type) {
+  const title = document.getElementById('panel-title');
+  const badge = document.getElementById('panel-badge');
+  const desc = document.getElementById('panel-desc');
+  const details = document.getElementById('panel-details');
+
+  if (type === 'nicotinic') {
+    badge.className = 'badge badge-nicotinic';
+    badge.textContent = 'IONOTROPIC';
+    title.innerHTML = 'Nicotinic nAChR';
+    title.style.color = '#ff6b35';
+    desc.textContent = 'Pentameric ligand-gated ion channel (pLGIC). Two ACh molecules must bind simultaneously to the two α-subunit interfaces to trigger channel opening.';
+    details.innerHTML = `
+      <li><span class="nicotinic-text">Subunits: 2α + β + γ + δ (muscle-type)</span></li>
+      <li><span>Pore opens to ~0.65 nm diameter</span></li>
+      <li><span class="ion-text">Cation-selective: Na⁺ in, K⁺ out</span></li>
+      <li><span>Resting potential: −70 mV → depolarization</span></li>
+      <li><span>Response time: &lt;1 ms (fast)</span></li>
+      <li><span>Blocked by curare, α-bungarotoxin</span></li>`;
+  } else if (type === 'muscarinic') {
+    badge.className = 'badge badge-muscarinic';
+    badge.textContent = 'METABOTROPIC';
+    title.innerHTML = 'Muscarinic mAChR';
+    title.style.color = '#7c4dff';
+    desc.textContent = 'G-protein-coupled receptor (GPCR) with 7 transmembrane helices. ACh binds to orthosteric pocket, triggering conformational change and G-protein activation.';
+    details.innerHTML = `
+      <li><span class="muscarinic-text">Subtypes: M1–M5 (distinct G-protein coupling)</span></li>
+      <li><span>7 TM α-helices (Class A GPCR)</span></li>
+      <li><span class="gp-text">M1/M3: Gq → ↑IP₃/DAG</span></li>
+      <li><span class="gp-text">M2/M4: Gi → ↓cAMP</span></li>
+      <li><span>Response time: 100–500 ms (slow)</span></li>
+      <li><span>Blocked by atropine, scopolamine</span></li>`;
+  } else {
+    badge.className = 'badge badge-ach';
+    badge.textContent = 'Neurotransmitter';
+    title.innerHTML = 'Acetylcholine (ACh)';
+    title.style.color = '#00e5ff';
+    desc.textContent = 'ACh is the primary parasympathetic neurotransmitter. It binds to both ionotropic (nicotinic) and metabotropic (muscarinic) receptor families with different downstream effects.';
+    details.innerHTML = `
+      <li><span>Formula: C₇H₁₆NO₂⁺</span></li>
+      <li><span>MW: 146.21 g/mol</span></li>
+      <li><span class="ach-text">Synthesized by ChAT from choline + acetyl-CoA</span></li>
+      <li><span>Stored in synaptic vesicles</span></li>
+      <li><span>Degraded by AChE → choline + acetate</span></li>`;
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.className = 'mode-btn';
+  });
+
+  if (mode === 'overview') {
+    document.querySelector('.mode-btn:nth-child(1)').classList.add('active-overview');
+    achState = 'free';
+    channelOpen = false;
+    gpActivated = false;
+    stepIndex = 0;
+    achTargetPos.set(0, 4, 0);
+    hideStepCard();
+    updateInfoPanel('overview');
+    ions.forEach(i => { i.visible = false; i.userData.active = false; });
+    gpParticles.forEach(p => { p.visible = false; p.userData.active = false; });
+    zoomTarget = 16;
+    targetRotY = 0; targetRotX = 0;
+    showToast('Overview Mode — Click a receptor to explore');
+  } else if (mode === 'nicotinic') {
+    document.querySelector('.mode-btn:nth-child(2)').classList.add('active-nicotinic');
+    updateInfoPanel('nicotinic');
+    achState = 'free';
+    stepIndex = 0;
+    zoomTarget = 12;
+    targetRotY = 0.6;
+    showToast('Click Nicotinic Receptor to begin binding sequence');
+  } else if (mode === 'muscarinic') {
+    document.querySelector('.mode-btn:nth-child(3)').classList.add('active-muscarinic');
+    updateInfoPanel('muscarinic');
+    achState = 'free';
+    stepIndex = 0;
+    zoomTarget = 12;
+    targetRotY = -0.6;
+    showToast('Click Muscarinic Receptor to begin binding sequence');
+  }
+}
+
+// ========== CLICK HANDLING ==========
+function onReceptorClick(type) {
+  if (type === 'nicotinic') {
+    if (currentMode !== 'nicotinic') setMode('nicotinic');
+
+    stepIndex = (stepIndex + 1) % nicotinicSteps.length;
+    updateStepCard(nicotinicSteps, stepIndex);
+
+    if (stepIndex === 1) {
+      achState = 'approaching-nicotinic';
+      achTargetPos.set(-7, 2.1, 0);
+    } else if (stepIndex === 2) {
+      achState = 'bound-nicotinic';
+      achTargetPos.set(-7, 2.1, 0);
+    } else if (stepIndex >= 3) {
+      channelOpen = true;
+      channelOpenT = 0;
+      ions.forEach(i => {
+        i.userData.active = true;
+        i.visible = true;
+        i.userData.phase = Math.random() * Math.PI * 2;
+      });
+    }
+
+    if (stepIndex === 0) {
+      achState = 'free';
+      achTargetPos.set(0, 4, 0);
+      channelOpen = false;
+      ions.forEach(i => { i.visible = false; i.userData.active = false; });
+    }
+
+    updateInfoPanel('nicotinic');
+    showToast(`Step ${stepIndex+1}: ${nicotinicSteps[stepIndex].title}`);
+
+  } else if (type === 'muscarinic') {
+    if (currentMode !== 'muscarinic') setMode('muscarinic');
+
+    stepIndex = (stepIndex + 1) % muscarinicSteps.length;
+    updateStepCard(muscarinicSteps, stepIndex);
+
+    if (stepIndex === 1) {
+      achState = 'approaching-muscarinic';
+      achTargetPos.set(7, 1.7, 0);
+    } else if (stepIndex === 2) {
+      achState = 'bound-muscarinic';
+    } else if (stepIndex >= 3) {
+      gpActivated = true;
+      gpActivatedT = 0;
+      gpParticles.forEach(p => {
+        p.userData.active = true;
+        p.visible = true;
+        p.userData.t = Math.random();
+        p.userData.phase = Math.random() * Math.PI * 2;
+      });
+    }
+
+    if (stepIndex === 0) {
+      achState = 'free';
+      achTargetPos.set(0, 4, 0);
+      gpActivated = false;
+      gpParticles.forEach(p => { p.visible = false; p.userData.active = false; });
+    }
+
+    updateInfoPanel('muscarinic');
+    showToast(`Step ${stepIndex+1}: ${muscarinicSteps[stepIndex].title}`);
+  }
+}
+
+// ========== MOUSE EVENTS ==========
+renderer.domElement.addEventListener('click', e => {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+
+  const nicHit = raycaster.intersectObjects(nicotinicGroup.children, true);
+  const musHit = raycaster.intersectObjects(muscarinicGroup.children, true);
+
+  if (nicHit.length > 0) {
+    onReceptorClick('nicotinic');
+  } else if (musHit.length > 0) {
+    onReceptorClick('muscarinic');
+  }
+});
+
+renderer.domElement.addEventListener('mousedown', e => {
+  isDragging = true;
+  prevMouseX = e.clientX;
+  prevMouseY = e.clientY;
+});
+
+renderer.domElement.addEventListener('mousemove', e => {
+  if (isDragging) {
+    const dx = e.clientX - prevMouseX;
+    const dy = e.clientY - prevMouseY;
+    targetRotY += dx * 0.005;
+    targetRotX += dy * 0.003;
+    targetRotX = Math.max(-0.6, Math.min(0.6, targetRotX));
+    prevMouseX = e.clientX;
+    prevMouseY = e.clientY;
+  }
+});
+
+renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+renderer.domElement.addEventListener('mouseleave', () => isDragging = false);
+
+renderer.domElement.addEventListener('wheel', e => {
+  zoomTarget += e.deltaY * 0.02;
+  zoomTarget = Math.max(6, Math.min(28, zoomTarget));
+});
+
+// Touch support
+renderer.domElement.addEventListener('touchstart', e => {
+  isDragging = true;
+  prevMouseX = e.touches[0].clientX;
+  prevMouseY = e.touches[0].clientY;
+});
+renderer.domElement.addEventListener('touchmove', e => {
+  if (isDragging) {
+    const dx = e.touches[0].clientX - prevMouseX;
+    const dy = e.touches[0].clientY - prevMouseY;
+    targetRotY += dx * 0.005;
+    targetRotX += dy * 0.003;
+    prevMouseX = e.touches[0].clientX;
+    prevMouseY = e.touches[0].clientY;
+  }
+});
+renderer.domElement.addEventListener('touchend', () => isDragging = false);
+
+// ========== ANIMATION ==========
+function animate() {
+  requestAnimationFrame(animate);
+  animTime += 0.016;
+
+  // Camera
+  currentRotY += (targetRotY - currentRotY) * 0.06;
+  currentRotX += (targetRotX - currentRotX) * 0.06;
+  zoomCurrent += (zoomTarget - zoomCurrent) * 0.06;
+  camera.position.set(
+    Math.sin(currentRotY) * zoomCurrent,
+    Math.sin(currentRotX) * zoomCurrent * 0.5 + 2,
+    Math.cos(currentRotY) * zoomCurrent
+  );
+  camera.lookAt(0, 0, 0);
+
+  // Auto-rotate in overview
+  if (!isDragging && currentMode === 'overview') {
+    targetRotY += 0.003;
+  }
+
+  // ---- NICOTINIC ANIMATION ----
+  // Subunit pulsing
+  const nPulse = Math.sin(animTime * 1.2) * 0.03;
+  nicotinicGroup.children.forEach((c, i) => {
+    if (c.children && c.children.length > 0) {
+      c.scale.setScalar(1 + nPulse * (i % 2 === 0 ? 1 : -1));
+    }
+  });
+
+  // Channel open animation
+  if (channelOpen) {
+    channelOpenT += 0.015;
+    const pore = nicotinicGroup.children.find(c => c.geometry && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.openEnded);
+    if (pore) {
+      const scale = 1 + Math.min(channelOpenT, 1) * 0.8;
+      pore.scale.setScalar(scale);
+    }
+
+    // Ion movement through pore
+    ions.forEach((ion, i) => {
+      if (!ion.userData.active) return;
+      const t = animTime * ion.userData.speed + ion.userData.phase;
+      const side = ion.userData.side;
+      const progress = (Math.sin(t) + 1) / 2;
+      const y = side > 0 ? 1.8 - progress * 3.6 : -1.8 + progress * 3.6;
+      const r = 0.12 + Math.random() * 0.05;
+      const a = animTime * 2 + ion.userData.phase * 3;
+      ion.position.set(
+        nicotinicGroup.position.x + Math.cos(a) * r,
+        y,
+        Math.sin(a) * r
+      );
+    });
+  }
+
+  // ---- MUSCARINIC ANIMATION ----
+  const mPulse = Math.sin(animTime * 0.9) * 0.025;
+  muscarinicGroup.children.forEach((c, i) => {
+    if (c.geometry && c.geometry.type === 'CylinderGeometry') {
+      c.scale.setScalar(1 + mPulse * (i % 2 === 0 ? 1 : -0.5));
+    }
+  });
+
+  if (gpActivated) {
+    gpActivatedT += 0.01;
+    gpParticles.forEach((p, i) => {
+      if (!p.userData.active) return;
+      p.userData.t += p.userData.speed;
+      const t = p.userData.t;
+      const angle = t * 2 + p.userData.phase;
+      const r = 0.8 + Math.sin(t * 3) * 0.3;
+      const y = muscarinicGroup.position.y - 2.5 - (t % 3) * 0.8;
+      p.position.set(
+        muscarinicGroup.position.x + Math.cos(angle) * r,
+        y,
+        Math.sin(angle) * r
+      );
+      if (t > 4) { p.userData.t = 0; }
+    });
+
+    // G-protein subunit separation
+    const sepAmt = Math.min(gpActivatedT, 1.2);
+    const gpAlpha = muscarinicGroup.children.find(c => c.geometry && c.geometry.parameters && c.geometry.parameters.radius === 0.7);
+    if (gpAlpha) {
+      gpAlpha.position.x = 0.5 + sepAmt * 1.2;
+      gpAlpha.position.y = -2.8 - sepAmt * 0.3;
+    }
+  }
+
+  // ---- ACh ANIMATION ----
+  // Float toward target
+  const achPos = achGroup.position;
+  achPos.x += (achTargetPos.x - achPos.x) * 0.04;
+  achPos.y += (achTargetPos.y - achPos.y) * 0.04;
+  achPos.z += (achTargetPos.z - achPos.z) * 0.04;
+
+  // Rotation
+  achGroup.rotation.y += 0.02;
+  achGroup.rotation.x = Math.sin(animTime * 0.7) * 0.2;
+
+  // Bobbing
+  if (achState === 'free') {
+    achGroup.position.y += Math.sin(animTime * 1.5) * 0.008;
+  }
+
+  if (achState === 'bound-nicotinic' || achState === 'bound-muscarinic') {
+    const dist = achPos.distanceTo(achTargetPos);
+    if (dist < 0.1) {
+      achGroup.rotation.x = Math.sin(animTime * 3) * 0.05;
+      achGroup.rotation.z = Math.sin(animTime * 2.5) * 0.05;
+    }
+  }
+
+  // ---- MEMBRANE ANIMATION ----
+  membraneGroup.children.forEach((c, i) => {
+    if (c.geometry && c.geometry.type === 'SphereGeometry') {
+      c.position.y += Math.sin(animTime * 0.5 + i * 0.3) * 0.001;
+    }
+  });
+
+  // Step indicator
+  const steps = currentMode === 'nicotinic' ? nicotinicSteps : (currentMode === 'muscarinic' ? muscarinicSteps : []);
+  const stepEl = document.getElementById('step-indicator');
+  if (steps.length > 0 && stepEl.children.length !== steps.length) {
+    stepEl.innerHTML = '';
+    steps.forEach((_, i) => {
+      const dot = document.createElement('div');
+      dot.className = 'step-dot' + (i === stepIndex ? ' active' : '');
+      dot.onclick = () => {
+        stepIndex = i - 1;
+        onReceptorClick(currentMode);
+      };
+      stepEl.appendChild(dot);
+    });
+  }
+  if (stepEl.children.length === steps.length) {
+    Array.from(stepEl.children).forEach((dot, i) => {
+      dot.className = 'step-dot' + (i === stepIndex ? ' active' : '');
+    });
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ========== RESIZE ==========
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Init
+updateInfoPanel('overview');
+showToast('Welcome — Click receptors to explore ACh binding');
+document.getElementById('click-hint') && (document.getElementById('click-hint').classList.add('hidden'));
+</script>
+
+</body>
+</html>
